@@ -66,6 +66,8 @@ export function Plan() {
   const { store: hrStore, mark: hrMark } = useHrProgress()
   const [now] = useState(() => Date.now())
   const [revealed, setRevealed] = useState<Set<string>>(new Set())
+  const [addText, setAddText] = useState('')
+  const [addMsg, setAddMsg] = useState('')
   const todayStr = ymd(now)
 
   const lcDone = (id: number) => !!store[id]
@@ -92,6 +94,24 @@ export function Plan() {
     saveToday(t)
   }
   const more = () => update({ date: todayStr, lc: [...today.lc, ...nextLc(today.lc, PER)], hr: [...today.hr, ...nextHr(today.hr, PER)] })
+  // 自己指定要刷的題:輸入題號(可一次多題,空白或逗號分隔),加進今天的 LeetCode 清單
+  const addProblems = () => {
+    const ids = Array.from(new Set((addText.match(/\d+/g) ?? []).map(Number)))
+    if (ids.length === 0) {
+      setAddMsg('請輸入題號,例如 1 206 20')
+      return
+    }
+    const added = ids.filter((id) => BY_ID.has(id) && !today.lc.includes(id))
+    const dup = ids.filter((id) => BY_ID.has(id) && today.lc.includes(id))
+    const missing = ids.filter((id) => !BY_ID.has(id))
+    if (added.length > 0) update({ ...today, lc: [...today.lc, ...added] })
+    const parts: string[] = []
+    if (added.length > 0) parts.push(`加入 ${added.length} 題`)
+    if (dup.length > 0) parts.push(`已在清單:${dup.join(', ')}`)
+    if (missing.length > 0) parts.push(`查無此題:${missing.join(', ')}`)
+    setAddMsg(parts.join(' · '))
+    if (added.length > 0) setAddText('')
+  }
   const toggle = (key: string) => {
     const nx = new Set(revealed)
     if (nx.has(key)) nx.delete(key)
@@ -211,7 +231,7 @@ export function Plan() {
     <div className="page plan">
       <h1>今天刷什麼</h1>
       <p className="lead">
-        每天四題:2 題 LeetCode + 2 題 HackerRank,都從 Easy 開始、寫過的自動跳過。寫完標「會 / 模糊 / 不會」,四題都寫完就再來四題。
+        每天四題:2 題 LeetCode + 2 題 HackerRank,都從 Easy 開始、寫過的自動跳過。寫完標「會 / 模糊 / 不會」,四題都寫完就再來四題。也可以自己輸入題號,把想刷的題加進清單。
       </p>
 
       <div className="plan-stats">
@@ -225,6 +245,19 @@ export function Plan() {
 
       <section className="plan-today">
         <h2>LeetCode</h2>
+        <div className="plan-add">
+          <input
+            value={addText}
+            onChange={(e) => setAddText(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && addProblems()}
+            placeholder="自己指定題號,如 1 206 20"
+            aria-label="輸入 LeetCode 題號加入今天清單"
+          />
+          <button className="small" onClick={addProblems}>
+            加入清單
+          </button>
+          {addMsg && <span className="muted">{addMsg}</span>}
+        </div>
         {today.lc.length === 0 ? (
           <p className="muted">NeetCode 150 的題目都寫過了。</p>
         ) : (
